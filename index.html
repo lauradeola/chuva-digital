@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chuva Digital</title>
+<style>
+  :root {
+    --fundo: #020a05;
+    --texto: #00c853;
+  }
+  * { margin: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: var(--fundo); overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .dica {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px 12px;
+    font: 12px/1.2 ui-monospace, Menlo, Consolas, monospace;
+    color: var(--texto);
+    background: rgba(2, 10, 5, 0.75);
+    border: 1px solid rgba(0, 200, 83, 0.35);
+    border-radius: 4px;
+    opacity: 0.7;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<canvas id="chuva" role="img" aria-label="Animação de caracteres verdes caindo, no estilo do filme Matrix"></canvas>
+<p class="dica">Espaço ou toque: pausar · Setas ↑ ↓: velocidade</p>
+
+<script>
+  const canvas = document.getElementById('chuva');
+  const ctx = canvas.getContext('2d');
+
+  const CARACTERES = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789:.=*+-<>|'.split('');
+  const TAMANHO = 18;                 // tamanho da fonte e largura de cada coluna
+  const COR_FUNDO = '2, 10, 5';       // mesmo tom do --fundo, em RGB
+  const COR_CAUDA = '#00c853';
+  const COR_CABECA = '#d8ffe3';
+
+  let largura, altura, colunas, gotas;
+  let pausado = false;
+  let intervalo = 50;                 // ms entre quadros (menor = mais rápido)
+  let ultimoQuadro = 0;
+
+  function ajustarTela() {
+    const dpr = window.devicePixelRatio || 1;
+    largura = window.innerWidth;
+    altura = window.innerHeight;
+    canvas.width = largura * dpr;
+    canvas.height = altura * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = `rgb(${COR_FUNDO})`;
+    ctx.fillRect(0, 0, largura, altura);
+
+    colunas = Math.ceil(largura / TAMANHO);
+    // cada gota começa numa altura aleatória acima da tela, para não cair tudo junto
+    gotas = Array.from({ length: colunas }, () =>
+      -Math.floor(Math.random() * (altura / TAMANHO))
+    );
+  }
+
+  function desenhar() {
+    // camada translúcida: faz o rastro anterior ir sumindo aos poucos
+    ctx.fillStyle = `rgba(${COR_FUNDO}, 0.08)`;
+    ctx.fillRect(0, 0, largura, altura);
+    ctx.font = `${TAMANHO}px monospace`;
+
+    for (let i = 0; i < colunas; i++) {
+      const linha = gotas[i];
+      if (linha >= 0) {
+        const letra = CARACTERES[Math.floor(Math.random() * CARACTERES.length)];
+        // de vez em quando o caractere "brilha", como no filme
+        ctx.fillStyle = Math.random() > 0.975 ? COR_CABECA : COR_CAUDA;
+        ctx.fillText(letra, i * TAMANHO, linha * TAMANHO);
+      }
+      // quando a gota passa do fim da tela, ela pode reiniciar no topo
+      if (linha * TAMANHO > altura && Math.random() > 0.975) {
+        gotas[i] = 0;
+      } else {
+        gotas[i] = linha + 1;
+      }
+    }
+  }
+
+  function loop(agora) {
+    requestAnimationFrame(loop);
+    if (pausado || agora - ultimoQuadro < intervalo) return;
+    ultimoQuadro = agora;
+    desenhar();
+  }
+
+  function alternarPausa() { pausado = !pausado; }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); alternarPausa(); }
+    if (e.code === 'ArrowUp') { intervalo = Math.max(20, intervalo - 10); }
+    if (e.code === 'ArrowDown') { intervalo = Math.min(200, intervalo + 10); }
+  });
+  window.addEventListener('pointerdown', alternarPausa);
+
+  let temporizador;
+  window.addEventListener('resize', () => {
+    clearTimeout(temporizador);
+    temporizador = setTimeout(ajustarTela, 150);
+  });
+
+  ajustarTela();
+
+  // respeita quem pede menos movimento: mostra um quadro estático
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (let i = 0; i < 150; i++) desenhar();
+    pausado = true;
+  }
+
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>
